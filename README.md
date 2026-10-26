@@ -1,0 +1,1 @@
+Meet ClimbCoach, you personal AI climbing coach. The tool was created to make you progress faster by suggesting training plan, schedule, storing your progress and more!
