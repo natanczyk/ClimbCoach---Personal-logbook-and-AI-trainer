@@ -1,4 +1,4 @@
-from climbcoach.models import ClimbingSession
+from climbcoach.models import ClimbingSession, Climb
 
 
 def test_completion_rate_six_of_eight():
@@ -12,3 +12,12 @@ def test_completion_rate_six_of_eight():
     
     assert result == 0.75
     assert result == 0.6
+    
+def test_flash():
+    climb= Climb(style="lead",
+                grade="8b",
+                attempts=3,
+                sent=True
+                )
+    assert climb.is_flash()==True
+    
