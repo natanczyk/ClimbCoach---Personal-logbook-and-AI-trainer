@@ -1,15 +1,30 @@
 import datetime
 from dataclasses import dataclass
+from enum import Enum
+from climbcoach.exceptions import InvalidClimbError, InvalidSessionError
+
+class Style(Enum):
+    BOULDER = "Bouldering"
+    LEAD = "Lead"
+    SPORT = "Sport"
+    
 
 @dataclass
 class Climb:
-    style:str
+    style:Style
     grade:str
     attempts:int
     sent:bool
-    def is_flash(self):
+    def __post_init__(self)->None:
+        try: 
+            self.style=Style(self.style)
+        except ValueError:
+            raise InvalidClimbError(f"Invalid style: {self.style}. Must be one of {[s.value for s in Style]}")
+        if self.attempts<1:
+            raise InvalidClimbError(f"infalid attempts: {self.attempts}. Must be a positive integer.")
+        
+    def is_flash(self)->bool:
         return (self.attempts==1 and self.sent) 
-    
     
     
     
@@ -17,9 +32,12 @@ class Climb:
 class ClimbingSession:
     def __init__(self, date=None, duration_min:int=None, location:str=None):
         if date is None:
-            self.date = datetime.date.today()
-        else:
-            self.date=date
+            date = datetime.date.today()
+        if date > datetime.date.today():
+            raise InvalidSessionError(f"Session date cannot be in the future: {date}")
+        if duration_min is not None and duration_min <= 0:
+            raise InvalidSessionError(f"Duration must be positive, got {duration_min}")       
+        self.date=date
         self.duration_min = duration_min
         self.location = location
         self.climbs:list[Climb] = []
