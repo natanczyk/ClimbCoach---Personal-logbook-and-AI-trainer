@@ -1,4 +1,4 @@
-from climbcoach.models import ClimbingSession, Climb
+from climbcoach.models import ClimbingSession, Climb, InvalidClimbError, Style
 
 
 def test_completion_rate_six_of_eight():
@@ -14,10 +14,19 @@ def test_completion_rate_six_of_eight():
     assert result == 0.6
     
 def test_flash():
-    climb= Climb(style="lead",
+    climb= Climb(style=Style.LEAD,
                 grade="8b",
                 attempts=3,
                 sent=True
                 )
-    assert climb.is_flash()==True
+    assert climb.is_flash()==False
+    
+def test_exception_invalid_style():
+    with pytest.raises(InvalidClimbError):
+        climb= Climb(style="invalid_style",
+                grade="8b",
+                attempts=3,
+                sent=True
+                )
+    
     
