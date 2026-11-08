@@ -1,7 +1,7 @@
 import datetime
 from dataclasses import dataclass
 from enum import Enum
-from climbcoach.exceptions import InvalidClimbError, InvalidSessionError
+from climbcoach.exceptions import InvalidClimbError, InvalidSessionError, InvalidGoalError, InvalidUserError
 
 class Style(Enum):
     BOULDER = "Bouldering"
@@ -67,3 +67,41 @@ class ClimbingSession:
         if len(self.climbs)==0:
             return 0.0
         return float(self.completed_count()/len(self.climbs))  
+
+    
+class Goal:
+    def __init__(self, style:Style, target_grade:str, deadline:datetime.date):
+        if deadline < datetime.date.today():
+            raise InvalidGoalError(f"Deadline cannot be in the past: {deadline}")
+        self.style = style
+        self.target_grade = target_grade
+        self.deadline = deadline
+    def days_left(self)->int:
+        return (self.deadline - datetime.date.today()).days
+    def is_achieved(self, climbs:list[Climb])->bool:
+        for climb in climbs:
+            if climb.style == self.style and climb.grade == self.target and climb.sent:
+                return True
+        return False
+
+
+class User:
+    def __init__(self, name:str, email:str):
+        if not email or "@" not in email:
+            raise InvalidUserError(f"Invalid email: {email}")
+        self.name = name
+        self.email = email
+        self.sessions:list[ClimbingSession] = []
+        self.goals = []
+    def add_session(self, session:ClimbingSession)->None:
+        self.sessions.append(session)   
+    def total_climbs(self)->int:
+        return sum(len(session.climbs) for session in self.sessions)
+    def total_sessions(self)->int:
+        return len(self.sessions)
+    def all_climbs(self)->list[Climb]:
+        return [climb for session in self.sessions for climb in session.climbs] 
+    def add_goal(self, goal:Goal)->None:
+        self.goals.append(goal)
+
+
