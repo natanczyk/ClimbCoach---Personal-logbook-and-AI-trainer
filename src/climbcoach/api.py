@@ -1,9 +1,12 @@
 import datetime
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from climbcoach.db import ClimbRow, SessionRow, get_db
 from climbcoach.exceptions import ClimbCoachError
 from climbcoach.models import Climb, ClimbingSession
 
@@ -33,23 +36,30 @@ class ClimbCreate(BaseModel):
     sent: bool
 
 
-# --- in-memory "database" ---
-
-sessions: dict[int, ClimbingSession] = {}
-next_session_id = 1
-
-
 # --- helpers ---
 
-def get_session_or_404(session_id: int) -> ClimbingSession:
-    if session_id not in sessions:
+def get_session_or_404(db: Session, session_id: int) -> SessionRow:
+    row = db.execute(select(SessionRow).where(SessionRow.id == session_id)).scalar_one_or_none()
+    if row is None:
         raise HTTPException(status_code=404, detail="Session not found")
-    return sessions[session_id]
+    return row
 
 
-def session_to_dict(session_id: int, session: ClimbingSession) -> dict:
+def to_domain(row: SessionRow) -> ClimbingSession:
+    session = ClimbingSession(
+        date=row.date,
+        duration_min=row.duration_min,
+        location=row.location,
+    )
+    for c in row.climbs:
+        session.add_climb(Climb(style=c.style, grade=c.grade, attempts=c.attempts, sent=c.sent))
+    return session
+
+
+def session_to_dict(row: SessionRow) -> dict:
+    session = to_domain(row)
     return {
-        "id": session_id,
+        "id": row.id,
         "date": session.date,
         "duration_min": session.duration_min,
         "location": session.location,
@@ -67,45 +77,58 @@ def check_health():
 
 
 @app.get("/sessions")
-def get_all_sessions():
-    return [session_to_dict(sid, s) for sid, s in sessions.items()]
+def get_all_sessions(db: Session = Depends(get_db)):
+    rows = db.execute(select(SessionRow)).scalars().all()
+    return [session_to_dict(row) for row in rows]
 
 
 @app.get("/sessions/{session_id}")
-def get_session(session_id: int):
-    session = get_session_or_404(session_id)
-    return session_to_dict(session_id, session)
+def get_session(session_id: int, db: Session = Depends(get_db)):
+    row = get_session_or_404(db, session_id)
+    return session_to_dict(row)
 
 
 @app.post("/sessions", status_code=201)
-def add_session(data: SessionCreate):
-    global next_session_id
-    session = ClimbingSession(
+def add_session(data: SessionCreate, db: Session = Depends(get_db)):
+    session = ClimbingSession(                 
         date=data.date,
         duration_min=data.duration_min,
         location=data.location,
     )
-    new_id = next_session_id
-    next_session_id += 1
-    sessions[new_id] = session
-    return session_to_dict(new_id, session)
+    row = SessionRow(                          
+        date=session.date,
+        duration_min=session.duration_min,
+        location=session.location,
+    )
+    db.add(row)
+    db.commit()                                
+    db.refresh(row)                            
+    return session_to_dict(row)
 
 
 @app.delete("/sessions/{session_id}")
-def delete_session(session_id: int):
-    get_session_or_404(session_id)
-    del sessions[session_id]
+def delete_session(session_id: int, db: Session = Depends(get_db)):
+    row = get_session_or_404(db, session_id)
+    db.delete(row)
+    db.commit()                                
     return {"message": "Session deleted"}
 
 
 @app.post("/sessions/{session_id}/climbs", status_code=201)
-def add_climb_to_session(session_id: int, data: ClimbCreate):
-    session = get_session_or_404(session_id)
-    climb = Climb(
+def add_climb_to_session(session_id: int, data: ClimbCreate, db: Session = Depends(get_db)):
+    row = get_session_or_404(db, session_id)
+    climb = Climb(                             
         style=data.style,
         grade=data.grade,
         attempts=data.attempts,
         sent=data.sent,
     )
-    session.add_climb(climb)
-    return session_to_dict(session_id, session)
+    row.climbs.append(ClimbRow(                
+        style=data.style,
+        grade=climb.grade,
+        attempts=climb.attempts,
+        sent=climb.sent,
+    ))
+    db.commit()                                
+    db.refresh(row)
+    return session_to_dict(row)
