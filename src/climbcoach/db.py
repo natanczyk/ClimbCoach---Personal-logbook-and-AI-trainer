@@ -24,20 +24,33 @@ class SessionRow(Base):
     date: Mapped[date]
     duration_min: Mapped[int | None]    
     location: Mapped[str | None]
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
 
     climbs: Mapped[list["ClimbRow"]] = relationship(back_populates="session", cascade="all, delete-orphan", passive_deletes=True)
+    users: Mapped["UserRow"] = relationship(back_populates="sessions")
+    
     
 class ClimbRow(Base):
     __tablename__ = "climbs"            # the existing table's name
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"))
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"))
     style: Mapped[str]
     grade: Mapped[str]
     attempts: Mapped[int]
     sent: Mapped[bool]
 
     session: Mapped["SessionRow"] = relationship(back_populates="climbs")
+    
+class UserRow(Base):
+    __tablename__ = "users"            # the existing table's name
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str]
+    password_hash: Mapped[str]
+    sessions: Mapped[list["SessionRow"]] = relationship(back_populates="users", cascade="all, delete-orphan", passive_deletes=True)
+
+    
 def get_db():
     with Session(engine) as session:
         yield session
