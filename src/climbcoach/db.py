@@ -49,6 +49,17 @@ class UserRow(Base):
     email: Mapped[str]
     password_hash: Mapped[str]
     sessions: Mapped[list["SessionRow"]] = relationship(back_populates="users", cascade="all, delete-orphan", passive_deletes=True)
+    goals: Mapped[list["GoalRow"]] = relationship(back_populates="users", cascade="all, delete-orphan", passive_deletes=True)
+class GoalRow(Base):
+    __tablename__ = "goals"            # the existing table's name
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    target_grade: Mapped[str]
+    deadline: Mapped[date]
+    description: Mapped[str | None]
+
+    users: Mapped["UserRow"] = relationship(back_populates="goals")
 
     
 def get_db():
