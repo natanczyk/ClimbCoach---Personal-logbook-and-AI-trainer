@@ -4,10 +4,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+import anthropic
 from climbcoach.db import ClimbRow, SessionRow, UserRow, get_db
 from climbcoach.exceptions import ClimbCoachError
 from climbcoach.models import Climb, ClimbingSession, User
+from climbcoach.coach import CoachAdvice, run_coach
 from pwdlib import PasswordHash
 import os
 import datetime
@@ -53,6 +54,9 @@ class ClimbCreate(BaseModel):
     grade: str
     attempts: int
     sent: bool
+    
+class CoachRequest(BaseModel):
+    user_input: str
 
 
 # --- helpers ---
@@ -168,6 +172,20 @@ def add_climb_to_session(session_id: int, data: ClimbCreate, db: Session = Depen
 
 
 
+
+@app.post("/coach", response_model=CoachAdvice)
+def coach_endpoint(data: CoachRequest, db: Session = Depends(get_db), current_user: UserRow = Depends(get_current_user)):
+    try:
+        return run_coach(db, user_id=current_user.id, user_input=data.user_input)
+    except anthropic.APIError:
+        raise HTTPException(status_code=502, detail="Error communicating with the AI service")
+
+
+
+
+
+# AUTHENTICATION endpoint
+
 @app.post("/register", status_code=201)
 def create_user(data: UserCreate, db: Session = Depends(get_db)):
     rows = db.execute(select(UserRow).where(UserRow.email == data.email)).scalars().all()
@@ -182,6 +200,8 @@ def create_user(data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     return {"id": user.id, "email": user.email}
+
+
 @app.post("/login")
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user_row = db.execute(select(UserRow).where(UserRow.email == form_data.username)).scalar_one_or_none()

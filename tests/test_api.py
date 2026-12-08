@@ -1,4 +1,5 @@
 # --- helpers: small functions so each test stays short ---
+from climbcoach.coach import CoachAdvice
 
 def register(client, email, password="pw123"):
     return client.post("/register", json={"email": email, "password": password})
@@ -65,3 +66,26 @@ def test_invalid_duration_gives_422(client):
     headers = login(client, "a@test.com")
     response = client.post("/sessions", json={"duration_min": -5}, headers=headers)
     assert response.status_code == 422
+    
+    
+
+
+
+def fake_run_coach(db, user_id, user_input):
+    return CoachAdvice(advice="Climb more.", focus_areas=["footwork"],
+                       next_week_plan=["Session 1: volume"], needs_more_data=True)
+
+
+def test_coach_returns_advice(client, monkeypatch):
+    monkeypatch.setattr("climbcoach.api.run_coach", fake_run_coach)   # swap the real one out
+    register(client, "a@test.com")
+    headers = login(client, "a@test.com")
+
+    response = client.post("/coach", json={"user_input": "help"}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["focus_areas"] == ["footwork"]
+
+
+def test_coach_without_token_gives_401(client):
+    assert client.post("/coach", json={"user_input": "help"}).status_code == 401

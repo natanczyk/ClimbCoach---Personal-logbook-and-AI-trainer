@@ -1,6 +1,17 @@
 from climbcoach.coach_tools import calculate_progress, get_recent_sessions, get_users_goals
 import json
 import anthropic
+from pydantic import BaseModel
+
+
+# pydantic
+
+class CoachAdvice(BaseModel):
+    advice: str
+    focus_areas: list[str]
+    next_week_plan: list[str]
+    needs_more_data: bool
+
 
 TOOLS = [
     {
@@ -54,11 +65,11 @@ def run_coach(db, user_id: int, user_input: str):
     messages = [{"role":"user", "content": user_input}]
     
     for _ in range(5):
-        response = client.messages.create(model=MODEL, messages=messages, system=SYSTEM, tools=TOOLS, max_tokens=3000)
+        response = client.messages.parse(model=MODEL, messages=messages, system=SYSTEM, tools=TOOLS, max_tokens=3000, output_format=CoachAdvice)
         messages.append({"role": "assistant", "content": response.content})
         
         if response.stop_reason != "tool_use":
-            return "".join(b.text for b in response.content if b.type == "text")
+            return response.parsed_output
         
         results=[]
         for block in response.content:
