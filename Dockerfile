@@ -9,4 +9,4 @@ COPY src ./src
 
 ENV PYTHONPATH=/app/src
 
-CMD ["uvicorn", "climbcoach.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "python -c 'from climbcoach.db import Base, engine; Base.metadata.create_all(engine)' && uvicorn climbcoach.api:app --host 0.0.0.0 --port 8000"]
