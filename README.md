@@ -2,7 +2,7 @@
 
 ![tests](https://github.com/natanczyk/ClimbCoach---Personal-logbook-and-AI-trainer/actions/workflows/tests.yml/badge.svg)
 
-ClimbCoach is a REST API for logging climbing sessions, with an AI coach that reads your own training data and gives you concrete advice.
+ClimbCoach is a REST API with a small web app for logging climbing sessions, with an AI coach that reads your own training data and gives you concrete advice.
 
 You log your sessions and climbs (style, grade, attempts, sent or not) and set a goal like "send my first 7a by March". Then you ask the coach a question. The coach is an LLM agent (Claude) that decides by itself which of your data to look at, calls tools on the database, and answers with structured advice.
 
@@ -10,6 +10,8 @@ You log your sessions and climbs (style, grade, attempts, sent or not) and set a
 
 - **Users and login:** registration, passwords hashed with Argon2, JWT login. Every user only sees their own data.
 - **Logbook:** create, list, view and delete sessions, and add climbs to a session.
+- **Goals:** set a target grade with a deadline, list and delete your goals.
+- **Web app:** a single-page frontend at `/` with an overview, sessions, goals and the AI coach. It's one HTML file served by FastAPI, so there is no separate frontend build.
 - **AI coach (`POST /coach`):** an agent loop with three tools:
   - `get_recent_sessions`: the latest sessions with every climb
   - `calculate_progress`: sessions, send rate, hardest send and open projects over the last N weeks
@@ -58,9 +60,11 @@ docker compose up --build
 
 The database tables are created automatically when the API starts.
 
-**4. Open the API docs**
+**4. Open the app**
 
-Go to http://127.0.0.1:8000/docs. Register with `POST /users`, click **Authorize** and log in, then try the endpoints.
+Go to http://127.0.0.1:8000/ and register an account.
+
+The interactive API docs are at http://127.0.0.1:8000/docs. Register with `POST /register`, click **Authorize** and log in, then try the endpoints.
 
 ### Stopping and restarting
 
@@ -94,6 +98,8 @@ Start the API:
 fastapi dev src/climbcoach/api.py
 ```
 
+Then open http://127.0.0.1:8000/.
+
 ## Running the tests
 
 ```bash
@@ -101,6 +107,22 @@ pytest
 ```
 
 The tests use the database in `TEST_DATABASE_URL`. They create the tables before each test and drop them afterwards, so the test database should be a separate, empty one. Never point it at your real data.
+
+## Endpoints
+
+| Method and path | What it does |
+|---|---|
+| `GET /` | The web app |
+| `GET /health` | Health check |
+| `POST /register` | Create an account |
+| `POST /login` | Log in (form data), returns a JWT |
+| `GET /users/me` | The logged-in user |
+| `GET /sessions`, `POST /sessions` | List or create your sessions |
+| `GET /sessions/{id}`, `DELETE /sessions/{id}` | One session, or delete it |
+| `POST /sessions/{id}/climbs` | Add a climb to a session |
+| `GET /goals`, `POST /goals` | List or create your goals |
+| `DELETE /goals/{id}` | Delete a goal |
+| `POST /coach` | Ask the AI coach |
 
 ## Example: asking the coach
 
@@ -130,6 +152,7 @@ src/climbcoach/
   exceptions.py     ClimbCoachError and its subclasses
   db.py             SQLAlchemy engine, ORM tables, get_db
   api.py            FastAPI app and all endpoints
+  static/index.html the web app (HTML, CSS and JavaScript in one file)
   coach_tools.py    the functions the AI is allowed to call
   coach.py          tool descriptions and the agent loop (run_coach)
 tests/              pytest tests (conftest.py sets up the test database)

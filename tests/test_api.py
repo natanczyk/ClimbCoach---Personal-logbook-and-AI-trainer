@@ -89,3 +89,42 @@ def test_coach_returns_advice(client, monkeypatch):
 
 def test_coach_without_token_gives_401(client):
     assert client.post("/coach", json={"user_input": "help"}).status_code == 401
+
+# --- frontend + goals ---
+
+def test_frontend_page_loads(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "ClimbCoach" in response.text
+
+
+def test_create_list_and_delete_goal(client):
+    register(client, "a@test.com")
+    headers = login(client, "a@test.com")
+
+    response = client.post("/goals", json={"target_grade": "7a", "deadline": "2099-01-01"}, headers=headers)
+    assert response.status_code == 201
+    goal_id = response.json()["id"]
+
+    goals = client.get("/goals", headers=headers).json()
+    assert [g["target_grade"] for g in goals] == ["7a"]
+
+    assert client.delete(f"/goals/{goal_id}", headers=headers).status_code == 200
+    assert client.get("/goals", headers=headers).json() == []
+
+
+def test_goal_in_the_past_gives_422(client):
+    register(client, "a@test.com")
+    headers = login(client, "a@test.com")
+    response = client.post("/goals", json={"target_grade": "7a", "deadline": "2000-01-01"}, headers=headers)
+    assert response.status_code == 422
+
+
+def test_cannot_delete_someone_elses_goal(client):
+    register(client, "a@test.com")
+    register(client, "b@test.com")
+    headers_a = login(client, "a@test.com")
+    headers_b = login(client, "b@test.com")
+    goal_id = client.post("/goals", json={"target_grade": "7a", "deadline": "2099-01-01"}, headers=headers_a).json()["id"]
+
+    assert client.delete(f"/goals/{goal_id}", headers=headers_b).status_code == 404

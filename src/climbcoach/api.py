@@ -1,16 +1,17 @@
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 import anthropic
-from climbcoach.db import ClimbRow, SessionRow, UserRow, get_db
+from climbcoach.db import ClimbRow, GoalRow, SessionRow, UserRow, get_db
 from climbcoach.exceptions import ClimbCoachError
 from climbcoach.models import Climb, ClimbingSession, User
 from climbcoach.coach import CoachAdvice, run_coach
 from pwdlib import PasswordHash
 import os
+from pathlib import Path
 import datetime
 import jwt
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
@@ -59,6 +60,12 @@ class CoachRequest(BaseModel):
     user_input: str
 
 
+class GoalCreate(BaseModel):
+    target_grade: str
+    deadline: datetime.date
+    description: str | None = None
+
+
 # --- helpers ---
 
 def get_session_or_404(db: Session, session_id: int, user_id: int) -> SessionRow:
@@ -104,6 +111,13 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
 
 
 # --- endpoints ---
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def frontend():
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/health")
@@ -181,6 +195,51 @@ def coach_endpoint(data: CoachRequest, db: Session = Depends(get_db), current_us
         raise HTTPException(status_code=502, detail="Error communicating with the AI service")
 
 
+
+
+
+# --- goals ---
+
+def goal_to_dict(row: GoalRow) -> dict:
+    return {
+        "id": row.id,
+        "target_grade": row.target_grade,
+        "deadline": row.deadline,
+        "description": row.description,
+        "days_left": (row.deadline - datetime.date.today()).days,
+    }
+
+
+@app.get("/goals")
+def get_goals(db: Session = Depends(get_db), current_user: UserRow = Depends(get_current_user)):
+    rows = db.execute(select(GoalRow).where(GoalRow.user_id == current_user.id).order_by(GoalRow.deadline)).scalars().all()
+    return [goal_to_dict(row) for row in rows]
+
+
+@app.post("/goals", status_code=201)
+def add_goal(data: GoalCreate, db: Session = Depends(get_db), current_user: UserRow = Depends(get_current_user)):
+    if data.deadline < datetime.date.today():
+        raise HTTPException(status_code=422, detail="Deadline cannot be in the past")
+    row = GoalRow(
+        user_id=current_user.id,
+        target_grade=data.target_grade,
+        deadline=data.deadline,
+        description=data.description,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return goal_to_dict(row)
+
+
+@app.delete("/goals/{goal_id}")
+def delete_goal(goal_id: int, db: Session = Depends(get_db), current_user: UserRow = Depends(get_current_user)):
+    row = db.execute(select(GoalRow).where(GoalRow.id == goal_id, GoalRow.user_id == current_user.id)).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    db.delete(row)
+    db.commit()
+    return {"message": "Goal deleted"}
 
 
 

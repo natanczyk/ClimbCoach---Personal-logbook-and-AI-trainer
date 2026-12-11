@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimbCoach</title>
+<style>
+  :root {
+    --bg: #f5f3ef; --card: #ffffff; --ink: #1f2328; --muted: #6b6f76; --line: #e4e0d8;
+    --accent: #d9622b; --accent-dark: #b84f1f; --ok: #2f8f5b; --bad: #c0392b; --chip: #fbe9df;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+  button, input, select, textarea { font: inherit; }
+  .hidden { display: none !important; }
+
+  header { background: var(--ink); color: #fff; }
+  .bar { max-width: 960px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 20px; }
+  .logo { font-weight: 700; font-size: 20px; letter-spacing: .3px; }
+  .logo span { color: var(--accent); }
+  nav { display: flex; gap: 4px; flex: 1; }
+  nav button { background: none; border: 0; color: #c9ccd1; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+  nav button.active, nav button:hover { background: #ffffff1a; color: #fff; }
+  .who { font-size: 14px; color: #c9ccd1; display: flex; gap: 10px; align-items: center; }
+  .who button { background: none; border: 1px solid #ffffff40; color: #fff; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+
+  main { max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; }
+  h2 { margin: 0 0 16px; font-size: 22px; }
+  h3 { margin: 0 0 10px; font-size: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 12px; }
+  .stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .stat .label { font-size: 13px; color: var(--muted); }
+  .stat .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  form.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select, textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; color: var(--ink); }
+  .btn { background: var(--accent); color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: var(--accent-dark); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .btn.ghost { background: none; color: var(--muted); border: 1px solid var(--line); font-weight: 400; }
+  .btn.ghost:hover { color: var(--bad); border-color: var(--bad); }
+  .btn.small { padding: 6px 10px; font-size: 13px; }
+
+  .session-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .session-title { font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 12px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  .sent { color: var(--ok); font-weight: 600; }
+  .notsent { color: var(--muted); }
+  .badge { display: inline-block; background: var(--chip); color: var(--accent-dark); padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+  .goal { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .goal .grade { font-size: 26px; font-weight: 700; color: var(--accent); min-width: 64px; }
+  .goal .info { flex: 1; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+  .chip { background: var(--chip); color: var(--accent-dark); padding: 5px 12px; border-radius: 999px; font-size: 14px; }
+  ol.plan { padding-left: 20px; margin: 6px 0 0; }
+  ol.plan li { margin-bottom: 6px; }
+  .note { background: #fff7e0; border: 1px solid #f1dc9c; padding: 10px 12px; border-radius: 8px; font-size: 14px; margin-top: 12px; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .auth { max-width: 380px; margin: 60px auto; }
+  .auth .logo { color: var(--ink); font-size: 30px; text-align: center; margin-bottom: 6px; }
+  .auth .tag { text-align: center; color: var(--muted); margin-bottom: 22px; }
+  .auth form { display: flex; flex-direction: column; gap: 12px; }
+  .auth .switch { text-align: center; margin-top: 14px; font-size: 14px; }
+  .link { background: none; border: 0; color: var(--accent-dark); cursor: pointer; text-decoration: underline; padding: 0; }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; max-width: 90vw; }
+  #toast.error { background: var(--bad); }
+  .empty { text-align: center; color: var(--muted); padding: 24px; }
+
+  @media (max-width: 640px) {
+    .bar { flex-wrap: wrap; gap: 10px; }
+    nav { order: 3; width: 100%; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN / REGISTER ============ -->
+<div id="auth-view" class="auth hidden">
+  <div class="logo">Climb<span>Coach</span></div>
+  <div class="tag">Your logbook and AI climbing coach</div>
+  <div class="card">
+    <h3 id="auth-title">Log in</h3>
+    <form id="auth-form">
+      <label>Email <input type="email" id="auth-email" required autocomplete="username"></label>
+      <label>Password <input type="password" id="auth-password" required autocomplete="current-password"></label>
+      <button class="btn" type="submit" id="auth-submit">Log in</button>
+    </form>
+    <div class="switch">
+      <span id="auth-switch-text">No account yet?</span>
+      <button class="link" id="auth-switch">Register</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app-view" class="hidden">
+  <header>
+    <div class="bar">
+      <div class="logo">Climb<span>Coach</span></div>
+      <nav>
+        <button data-tab="overview" class="active">Overview</button>
+        <button data-tab="sessions">Sessions</button>
+        <button data-tab="goals">Goals</button>
+        <button data-tab="coach">AI Coach</button>
+      </nav>
+      <div class="who"><span id="who-email"></span><button id="logout">Log out</button></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section id="tab-overview">
+      <h2>Overview</h2>
+      <div class="grid stats">
+        <div class="stat"><div class="label">Sessions</div><div class="value" id="st-sessions">–</div></div>
+        <div class="stat"><div class="label">Climbs logged</div><div class="value" id="st-climbs">–</div></div>
+        <div class="stat"><div class="label">Send rate</div><div class="value" id="st-rate">–</div></div>
+        <div class="stat"><div class="label">Hardest send</div><div class="value" id="st-hardest">–</div></div>
+      </div>
+      <div class="card">
+        <h3>Next goal</h3>
+        <div id="ov-goal" class="muted">No goal yet.</div>
+      </div>
+      <div class="card">
+        <h3>Latest session</h3>
+        <div id="ov-last" class="muted">No sessions yet.</div>
+      </div>
+    </section>
+
+    <!-- SESSIONS -->
+    <section id="tab-sessions" class="hidden">
+      <h2>Sessions</h2>
+      <div class="card">
+        <h3>New session</h3>
+        <form class="row" id="session-form">
+          <label>Date <input type="date" id="s-date"></label>
+          <label>Duration (min) <input type="number" id="s-duration" min="1" placeholder="90" style="width:120px"></label>
+          <label style="flex:1;min-width:180px">Location <input type="text" id="s-location" placeholder="Boulderwelt"></label>
+          <button class="btn" type="submit">Add session</button>
+        </form>
+      </div>
+      <div id="sessions-list"></div>
+    </section>
+
+    <!-- GOALS -->
+    <section id="tab-goals" class="hidden">
+      <h2>Goals</h2>
+      <div class="card">
+        <h3>New goal</h3>
+        <form class="row" id="goal-form">
+          <label>Target grade <select id="g-grade"></select></label>
+          <label>Deadline <input type="date" id="g-deadline" required></label>
+          <label style="flex:1;min-width:200px">Description <input type="text" id="g-desc" placeholder="Send my first 7a outdoors"></label>
+          <button class="btn" type="submit">Add goal</button>
+        </form>
+      </div>
+      <div id="goals-list"></div>
+    </section>
+
+    <!-- COACH -->
+    <section id="tab-coach" class="hidden">
+      <h2>AI Coach</h2>
+      <div class="card">
+        <p class="muted small" style="margin-top:0">The coach looks at your goals, recent sessions and progress before answering.</p>
+        <form id="coach-form">
+          <textarea id="coach-q" rows="3" style="width:100%;resize:vertical">What should I focus on next week?</textarea>
+          <div style="margin-top:10px"><button class="btn" type="submit" id="coach-btn">Ask the coach</button></div>
+        </form>
+      </div>
+      <div id="coach-out"></div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+const GRADES = ["5a","5b","5c","6a","6a+","6b","6b+","6c","6c+","7a","7a+","7b","7b+","7c","7c+","8a","8a+","8b","8b+","8c","8c+","9a"];
+const STYLES = ["Bouldering", "Lead", "Sport"];
+const $ = (id) => document.getElementById(id);
+const rank = (g) => GRADES.indexOf(g);
+const today = () => new Date().toISOString().slice(0, 10);
+
+let token = localStorage.getItem("cc_token");
+let registerMode = false;
+let sessions = [];
+let goals = [];
+
+// ---------- helpers ----------
+function esc(text) {
+  const d = document.createElement("div");
+  d.textContent = text ?? "";
+  return d.innerHTML;
+}
+
+function toast(msg, isError = false) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = isError ? "error" : "";
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add("hidden"), 3500);
+}
+
+function errorText(body, status) {
+  if (!body) return `Request failed (${status})`;
+  const d = body.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((e) => `${(e.loc || []).slice(-1)[0]}: ${e.msg}`).join("; ");
+  return `Request failed (${status})`;
+}
+
+async function api(path, { method = "GET", json, form } = {}) {
+  const headers = {};
+  let body;
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
+  if (form) { body = new URLSearchParams(form); }
+  const res = await fetch(path, { method, headers, body });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (res.status === 401 && path !== "/login") { logout(); throw new Error("Your login expired. Please log in again."); }
+  if (!res.ok) throw new Error(errorText(data, res.status));
+  return data;
+}
+
+// ---------- auth ----------
+function setAuthMode(reg) {
+  registerMode = reg;
+  $("auth-title").textContent = reg ? "Create an account" : "Log in";
+  $("auth-submit").textContent = reg ? "Register" : "Log in";
+  $("auth-switch-text").textContent = reg ? "Already have an account?" : "No account yet?";
+  $("auth-switch").textContent = reg ? "Log in" : "Register";
+  $("auth-password").autocomplete = reg ? "new-password" : "current-password";
+}
+
+$("auth-switch").onclick = () => setAuthMode(!registerMode);
+
+$("auth-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $("auth-email").value.trim();
+  const password = $("auth-password").value;
+  $("auth-submit").disabled = true;
+  try {
+    if (registerMode) await api("/register", { method: "POST", json: { email, password } });
+    const data = await api("/login", { method: "POST", form: { username: email, password } });
+    token = data.access_token;
+    localStorage.setItem("cc_token", token);
+    $("auth-password").value = "";
+    await start();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    $("auth-submit").disabled = false;
+  }
+};
+
+function logout() {
+  token = null;
+  localStorage.removeItem("cc_token");
+  $("app-view").classList.add("hidden");
+  $("auth-view").classList.remove("hidden");
+}
+$("logout").onclick = logout;
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach((b) => {
+  b.onclick = () => showTab(b.dataset.tab);
+});
+function showTab(name) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("main > section").forEach((s) => s.classList.toggle("hidden", s.id !== `tab-${name}`));
+}
+
+// ---------- data ----------
+async function loadAll() {
+  [sessions, goals] = await Promise.all([api("/sessions"), api("/goals")]);
+  sessions.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id - a.id);
+  renderOverview();
+  renderSessions();
+  renderGoals();
+}
+
+function renderOverview() {
+  const climbs = sessions.flatMap((s) => s.climbs);
+  const sends = climbs.filter((c) => c.sent);
+  $("st-sessions").textContent = sessions.length;
+  $("st-climbs").textContent = climbs.length;
+  $("st-rate").textContent = climbs.length ? Math.round((sends.length / climbs.length) * 100) + "%" : "–";
+  const hardest = sends.map((c) => c.grade).sort((a, b) => rank(b) - rank(a))[0];
+  $("st-hardest").textContent = hardest || "–";
+
+  const g = goals[0];
+  $("ov-goal").innerHTML = g
+    ? `<div class="goal"><div class="grade">${esc(g.target_grade)}</div><div class="info">${esc(g.description || "")}<div class="muted small">by ${esc(g.deadline)} · ${g.days_left} days left</div></div></div>`
+    : `No goal yet. <button class="link" onclick="showTab('goals')">Set one</button> so the coach knows what you're training for.`;
+
+  const s = sessions[0];
+  $("ov-last").innerHTML = s
+    ? `<div class="session-title">${esc(s.location || "Session")} · ${esc(s.date)}</div><div class="muted small">${s.climbs.length} climbs · ${s.completed} sent${s.duration_min ? " · " + s.duration_min + " min" : ""}</div>`
+    : `No sessions yet. <button class="link" onclick="showTab('sessions')">Log your first one</button>.`;
+}
+
+function gradeOptions(selected) {
+  return GRADES.map((g) => `<option ${g === selected ? "selected" : ""}>${g}</option>`).join("");
+}
+
+function renderSessions() {
+  const list = $("sessions-list");
+  if (!sessions.length) { list.innerHTML = `<div class="card empty">No sessions yet. Add your first one above.</div>`; return; }
+  list.innerHTML = sessions.map((s) => `
+    <div class="card">
+      <div class="session-head">
+        <div>
+          <div class="session-title">${esc(s.location || "Session")}</div>
+          <div class="muted small">${esc(s.date)}${s.duration_min ? " · " + s.duration_min + " min" : ""} · ${s.completed}/${s.climbs.length} sent</div>
+        </div>
+        <button class="btn ghost small" onclick="deleteSession(${s.id})">Delete</button>
+      </div>
+      ${s.climbs.length ? `
+      <table>
+        <tr><th>Style</th><th>Grade</th><th>Attempts</th><th>Result</th></tr>
+        ${s.climbs.map((c) => `<tr><td>${esc(c.style)}</td><td><span class="badge">${esc(c.grade)}</span></td><td>${c.attempts}</td>
+          <td>${c.sent ? `<span class="sent">${c.attempts === 1 ? "Flash ⚡" : "Sent ✓"}</span>` : `<span class="notsent">Not yet</span>`}</td></tr>`).join("")}
+      </table>` : `<p class="muted small">No climbs in this session yet.</p>`}
+      <form class="row" onsubmit="addClimb(event, ${s.id})">
+        <label>Style <select name="style">${STYLES.map((x) => `<option>${x}</option>`).join("")}</select></label>
+        <label>Grade <select name="grade">${gradeOptions("6b")}</select></label>
+        <label>Attempts <input name="attempts" type="number" min="1" value="1" style="width:90px"></label>
+        <label class="check"><input name="sent" type="checkbox" checked> Sent</label>
+        <button class="btn small" type="submit">Add climb</button>
+      </form>
+    </div>`).join("");
+}
+
+function renderGoals() {
+  const list = $("goals-list");
+  if (!goals.length) { list.innerHTML = `<div class="card empty">No goals yet. The coach gives better advice when it knows what you're aiming for.</div>`; return; }
+  list.innerHTML = goals.map((g) => `
+    <div class="card goal">
+      <div class="grade">${esc(g.target_grade)}</div>
+      <div class="info">
+        <div>${esc(g.description || "")}</div>
+        <div class="muted small">by ${esc(g.deadline)} · ${g.days_left >= 0 ? g.days_left + " days left" : "deadline passed"}</div>
+      </div>
+      <button class="btn ghost small" onclick="deleteGoal(${g.id})">Delete</button>
+    </div>`).join("");
+}
+
+// ---------- actions ----------
+$("session-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = {
+    date: $("s-date").value || null,
+    duration_min: $("s-duration").value ? Number($("s-duration").value) : null,
+    location: $("s-location").value.trim() || null,
+  };
+  try {
+    await api("/sessions", { method: "POST", json: body });
+    $("s-duration").value = ""; $("s-location").value = ""; $("s-date").value = today();
+    toast("Session added");
+    await loadAll();
+  } catch (err) { toast(err.message, true); }
+};
+
+async function addClimb(e, sessionId) {
+  e.preventDefault();
+  const f = e.target;
+  const body = {
+    style: f.style.value,
+    grade: f.grade.value,
+    attempts: Number(f.attempts.value),
+    sent: f.sent.checked,
+  };
+  try {
+    await api(`/sessions/${sessionId}/climbs`, { method: "POST", json: body });
+    await loadAll();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function deleteSession(id) {
+  if (!confirm("Delete this session and all its climbs?")) return;
+  try { await api(`/sessions/${id}`, { method: "DELETE" }); toast("Session deleted"); await loadAll(); }
+  catch (err) { toast(err.message, true); }
+}
+
+$("goal-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = {
+    target_grade: $("g-grade").value,
+    deadline: $("g-deadline").value,
+    description: $("g-desc").value.trim() || null,
+  };
+  try {
+    await api("/goals", { method: "POST", json: body });
+    $("g-desc").value = "";
+    toast("Goal added");
+    await loadAll();
+  } catch (err) { toast(err.message, true); }
+};
+
+async function deleteGoal(id) {
+  if (!confirm("Delete this goal?")) return;
+  try { await api(`/goals/${id}`, { method: "DELETE" }); toast("Goal deleted"); await loadAll(); }
+  catch (err) { toast(err.message, true); }
+}
+
+$("coach-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $("coach-q").value.trim();
+  if (!q) return;
+  const out = $("coach-out");
+  $("coach-btn").disabled = true;
+  out.innerHTML = `<div class="card"><span class="spinner"></span>The coach is looking at your goals, sessions and progress. This can take up to a minute…</div>`;
+  try {
+    const a = await api("/coach", { method: "POST", json: { user_input: q } });
+    out.innerHTML = `
+      <div class="card">
+        <h3>Advice</h3>
+        <p style="margin:0">${esc(a.advice)}</p>
+        ${a.needs_more_data ? `<div class="note">The coach would like more data. Log a few more sessions with every climb for sharper advice.</div>` : ""}
+      </div>
+      <div class="card">
+        <h3>Focus areas</h3>
+        <div class="chips">${a.focus_areas.map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>
+      </div>
+      <div class="card">
+        <h3>Next week's plan</h3>
+        <ol class="plan">${a.next_week_plan.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+      </div>`;
+  } catch (err) {
+    out.innerHTML = `<div class="card" style="border-color:var(--bad)">${esc(err.message)}</div>`;
+  } finally {
+    $("coach-btn").disabled = false;
+  }
+};
+
+// ---------- start ----------
+async function start() {
+  try {
+    const me = await api("/users/me");
+    $("who-email").textContent = me.email;
+    $("auth-view").classList.add("hidden");
+    $("app-view").classList.remove("hidden");
+    await loadAll();
+  } catch (err) {
+    logout();
+  }
+}
+
+$("g-grade").innerHTML = gradeOptions("7a");
+$("s-date").value = today();
+$("s-date").max = today();
+$("g-deadline").min = today();
+setAuthMode(false);
+if (token) start(); else logout();
+</script>
+</body>
+</html>
