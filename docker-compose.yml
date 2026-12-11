@@ -1,0 +1,29 @@
+services:                
+
+  db:                     
+    image: postgres:19    
+    environment:          
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: climbcoach
+    volumes:
+      - pgdata:/var/lib/postgresql 
+    healthcheck:          
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 10
+
+  api:                    
+    build: .              
+    ports:
+      - "8000:8000"       
+    env_file: .env        # hand in my secrets from .env when the box starts
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/climbcoach
+                          
+    depends_on:
+      db:
+        condition: service_healthy   
+
+volumes:
+  pgdata:                 # the storage space used above
